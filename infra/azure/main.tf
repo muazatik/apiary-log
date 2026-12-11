@@ -98,7 +98,7 @@ resource "azurerm_key_vault_secret" "webhook" {
 resource "azurerm_cosmosdb_account" "main" {
   name                         = "cosmos-${local.prefix}-${local.suffix}"
   resource_group_name          = azurerm_resource_group.main.name
-  location                     = azurerm_resource_group.main.location
+  location                     = var.cosmos_location
   offer_type                   = "Standard"
   kind                         = "GlobalDocumentDB"
   free_tier_enabled            = true
@@ -108,7 +108,7 @@ resource "azurerm_cosmosdb_account" "main" {
     consistency_level = "Session"
   }
   geo_location {
-    location          = azurerm_resource_group.main.location
+    location          = var.cosmos_location
     failover_priority = 0
   }
 }

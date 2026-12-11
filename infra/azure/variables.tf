@@ -43,3 +43,9 @@ variable "api_image" {
   type        = string
   description = "Container image of the API, e.g. ghcr.io/<owner>/<repo>-api:<sha> (public package)."
 }
+
+variable "cosmos_location" {
+  type        = string
+  default     = "swedencentral"
+  description = "Cosmos DB region. Separate from var.location because capacity for new accounts is region-limited (North Europe was out of capacity)."
+}
