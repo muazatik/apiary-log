@@ -1,0 +1,94 @@
+name: ci
+
+# Pull requests: unit tests, Terraform format/validate and `terraform plan` for both clouds.
+# Cloud access uses GitHub OIDC (no stored credentials). Nothing is deployed from a PR.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+        working-directory: api
+      - run: npm test
+        working-directory: api
+      - run: node --test
+        working-directory: lambda/photo-processor
+      - name: Check front end JavaScript syntax
+        run: node --check web/app.js
+
+  terraform-plan:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      ARM_USE_CLI: "true"
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_location: ${{ vars.AZURE_LOCATION || 'westeurope' }}
+      TF_VAR_swa_location: ${{ vars.AZURE_SWA_LOCATION || 'westeurope' }}
+      TF_VAR_entra_client_id: ${{ vars.ENTRA_CLIENT_ID }}
+      TF_VAR_aws_federation_audience: ${{ vars.AWS_FEDERATION_AUDIENCE }}
+      TF_VAR_aws_account_id: ${{ vars.AWS_ACCOUNT_ID }}
+      TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+      TF_VAR_azure_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_azure_state_resource_group: ${{ vars.TFSTATE_RG }}
+      TF_VAR_azure_state_storage_account: ${{ vars.TFSTATE_SA }}
+      # The image does not need to exist for a plan.
+      TF_VAR_api_image: ghcr.io/example/apiary-api:plan
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - run: terraform fmt -check -recursive infra
+
+      - name: Azure stack - plan
+        working-directory: infra/azure
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RG }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_SA }}" \
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=azure.tfstate" \
+            -backend-config="use_azuread_auth=true"
+          terraform validate
+          terraform plan -input=false -lock=false -no-color | tee plan.txt
+          { echo '### Azure plan'; echo '```'; tail -n 40 plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: AWS stack - plan
+        working-directory: infra/aws
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TFSTATE_BUCKET_AWS }}" \
+            -backend-config="key=aws.tfstate" \
+            -backend-config="region=${{ vars.AWS_REGION }}" \
+            -backend-config="use_lockfile=true"
+          terraform validate
+          terraform plan -input=false -lock=false -no-color | tee plan.txt
+          { echo '### AWS plan'; echo '```'; tail -n 40 plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

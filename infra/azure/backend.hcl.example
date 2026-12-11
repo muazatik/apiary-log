@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored) and run:  terraform init -backend-config=backend.hcl
+# Values are printed by scripts/bootstrap-azure.ps1.
+resource_group_name  = "rg-apiary-tfstate"
+storage_account_name = "stapiarytfstateXXXXX"
+container_name       = "tfstate"
+key                  = "azure.tfstate"
+use_azuread_auth     = true

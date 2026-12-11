@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Apiary Log</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>🐝 Apiary Log</h1>
+    <div id="auth"></div>
+  </header>
+
+  <main>
+    <section id="signed-out" hidden>
+      <p class="lead">A private inspection journal for beekeepers. Log hive visits, track brood and temperament, and attach photos.</p>
+      <button id="login" class="primary">Sign in with Microsoft</button>
+    </section>
+
+    <section id="app" hidden>
+      <div class="columns">
+        <aside>
+          <h2>Hives</h2>
+          <ul id="hives" class="list"></ul>
+          <form id="hive-form" class="card">
+            <label>Name <input name="name" required maxlength="80" placeholder="Hive 1" /></label>
+            <label>Location <input name="location" maxlength="120" placeholder="Orchard, east side" /></label>
+            <button class="primary">Add hive</button>
+          </form>
+        </aside>
+
+        <section id="detail" hidden>
+          <h2 id="hive-title"></h2>
+          <form id="inspection-form" class="card">
+            <div class="row">
+              <label>Date <input type="date" name="date" required /></label>
+              <label>Brood frames <input type="number" name="broodFrames" min="0" max="30" value="0" required /></label>
+              <label>Temperament
+                <select name="temperament">
+                  <option value="1">1 – aggressive</option><option value="2">2</option>
+                  <option value="3" selected>3 – normal</option><option value="4">4</option>
+                  <option value="5">5 – calm</option>
+                </select>
+              </label>
+            </div>
+            <label class="check"><input type="checkbox" name="queenSeen" /> Queen seen</label>
+            <label>Notes <textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+            <label>Photos (JPEG/PNG, max 5 MB each)
+              <input type="file" name="photos" accept="image/jpeg,image/png" multiple />
+            </label>
+            <button class="primary">Save inspection</button>
+            <p id="status" role="status"></p>
+          </form>
+          <div id="inspections"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.20.0/lib/msal-browser.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

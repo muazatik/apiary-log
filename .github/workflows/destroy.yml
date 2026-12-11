@@ -1,0 +1,66 @@
+name: destroy
+
+# Manually triggered teardown of every Terraform-managed resource (run after the demo recording).
+# Order: AWS (reads Azure state) -> Azure. Bootstrap resources and the Entra app registrations are kept.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "destroy" to confirm'
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_IN_AUTOMATION: "true"
+  ARM_USE_CLI: "true"
+  TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_location: ${{ vars.AZURE_LOCATION || 'westeurope' }}
+  TF_VAR_swa_location: ${{ vars.AZURE_SWA_LOCATION || 'westeurope' }}
+  TF_VAR_entra_client_id: ${{ vars.ENTRA_CLIENT_ID }}
+  TF_VAR_aws_federation_audience: ${{ vars.AWS_FEDERATION_AUDIENCE }}
+  TF_VAR_aws_account_id: ${{ vars.AWS_ACCOUNT_ID }}
+  TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+  TF_VAR_azure_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_azure_state_resource_group: ${{ vars.TFSTATE_RG }}
+  TF_VAR_azure_state_storage_account: ${{ vars.TFSTATE_SA }}
+  TF_VAR_api_image: unused
+
+jobs:
+  destroy:
+    if: ${{ inputs.confirm == 'destroy' }}
+    runs-on: ubuntu-latest
+    environment: destroy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Destroy AWS
+        working-directory: infra/aws
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TFSTATE_BUCKET_AWS }}" -backend-config="key=aws.tfstate" \
+            -backend-config="region=${{ vars.AWS_REGION }}" -backend-config="use_lockfile=true"
+          terraform destroy -input=false -auto-approve
+      - name: Destroy Azure
+        working-directory: infra/azure
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=${{ vars.TFSTATE_RG }}" \
+            -backend-config="storage_account_name=${{ vars.TFSTATE_SA }}" \
+            -backend-config="container_name=tfstate" -backend-config="key=azure.tfstate" \
+            -backend-config="use_azuread_auth=true"
+          terraform destroy -input=false -auto-approve

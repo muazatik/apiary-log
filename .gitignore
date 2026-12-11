@@ -1,0 +1,11 @@
+node_modules/
+.terraform/
+.build/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+backend.hcl
+crash.log
+.env
+.env.*
