@@ -5,7 +5,7 @@ variable "name_prefix" {
 
 variable "aws_region" {
   type    = string
-  default = "eu-central-1"
+  default = "eu-north-1"
 }
 
 variable "azure_subscription_id" {

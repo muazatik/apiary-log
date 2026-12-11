@@ -8,7 +8,7 @@
 param(
   [Parameter(Mandatory)][string]$GithubRepo,   # owner/name
   [Parameter(Mandatory)][string]$AlertEmail,
-  [string]$Region = 'eu-central-1',
+  [string]$Region = 'eu-north-1',
   [int]$BudgetUsd = 5
 )
 $ErrorActionPreference = 'Stop'
@@ -23,8 +23,13 @@ $budget = @{ BudgetName = 'apiary-monthly'; BudgetType = 'COST'; TimeUnit = 'MON
 $notifications = @(50, 100 | ForEach-Object { @{
   Notification = @{ NotificationType = 'ACTUAL'; ComparisonOperator = 'GREATER_THAN'; Threshold = $_; ThresholdType = 'PERCENTAGE' }
   Subscribers  = @(@{ SubscriptionType = 'EMAIL'; Address = $AlertEmail }) } })
-aws budgets create-budget --account-id $account --budget (Write-Json $budget) --notifications-with-subscribers (Write-Json $notifications)
-Write-Host "Budget of $BudgetUsd USD/month created."
+$ErrorActionPreference = 'Continue'   # native-command stderr must not abort the script; exit codes are checked explicitly
+aws budgets describe-budget --account-id $account --budget-name apiary-monthly *> $null
+if ($LASTEXITCODE -ne 0) {
+  aws budgets create-budget --account-id $account --budget (Write-Json $budget) --notifications-with-subscribers (Write-Json $notifications)
+  if ($LASTEXITCODE -ne 0) { throw 'budget creation failed' }
+  Write-Host "Budget of $BudgetUsd USD/month created."
+} else { Write-Host 'Budget already exists.' }
 
 # 2. Remote state bucket -----------------------------------------------------------------------------
 $bucket = "apiary-tfstate-$account"

@@ -35,8 +35,8 @@ az rest --method put --url "https://management.azure.com/subscriptions/$Subscrip
 Write-Host "Budget of $BudgetUsd USD/month created."
 
 # Resource providers used by the stack
-'Microsoft.App', 'Microsoft.DocumentDB', 'Microsoft.KeyVault', 'Microsoft.Web', 'Microsoft.OperationalInsights', 'Microsoft.ManagedIdentity' |
-  ForEach-Object { az provider register --namespace $_ | Out-Null }
+'Microsoft.Storage', 'Microsoft.App', 'Microsoft.DocumentDB', 'Microsoft.KeyVault', 'Microsoft.Web', 'Microsoft.OperationalInsights', 'Microsoft.ManagedIdentity' |
+  ForEach-Object { az provider register --namespace $_ --wait | Out-Null }  # unregistered providers fail with a misleading "SubscriptionNotFound"
 
 # 2. Remote state storage ----------------------------------------------------------------------------
 $rg = 'rg-apiary-tfstate'

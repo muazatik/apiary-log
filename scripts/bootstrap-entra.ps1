@@ -43,8 +43,10 @@ az rest --method patch --url "https://graph.microsoft.com/v1.0/applications/$obj
 az ad sp create --id $appId | Out-Null
 
 # 2. AWS federation app ---------------------------------------------------------------------------------
-$fedUri = 'api://apiary-aws-federation-' + (-join ((97..122) + (48..57) | Get-Random -Count 6 | ForEach-Object { [char]$_ }))
-$fedId = az ad app create --display-name 'apiary aws federation' --sign-in-audience AzureADMyOrg --identifier-uris $fedUri --query appId -o tsv
+# Tenant policy only accepts identifier URIs that contain the app ID (or a verified domain).
+$fedId = az ad app create --display-name 'apiary aws federation' --sign-in-audience AzureADMyOrg --query appId -o tsv
+$fedUri = "api://$fedId"
+az ad app update --id $fedId --identifier-uris $fedUri
 az ad sp create --id $fedId | Out-Null
 
 Write-Host "`nSet these GitHub repository VARIABLES:"
