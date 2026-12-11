@@ -44,12 +44,19 @@ aws iam get-open-id-connect-provider --open-id-connect-provider-arn $providerArn
 if ($LASTEXITCODE -ne 0) {
   aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com | Out-Null
 }
+# New repos get an immutable-ID subject ("repo:owner@id/name@id:..."); accept both forms.
+$prefixes = @("repo:${GithubRepo}")
+$immutable = gh api "repos/$GithubRepo/actions/oidc/customization/sub" --jq .sub_claim_prefix 2>$null
+if ($immutable -and $immutable -ne $prefixes[0]) { $prefixes += $immutable }
+$subjects = @(foreach ($p in $prefixes) { "${p}:ref:refs/heads/main", "${p}:pull_request", "${p}:environment:destroy" })
 $trust = @{ Version = '2012-10-17'; Statement = @(@{
   Effect = 'Allow'; Principal = @{ Federated = $providerArn }; Action = 'sts:AssumeRoleWithWebIdentity'
   Condition = @{
     StringEquals = @{ 'token.actions.githubusercontent.com:aud' = 'sts.amazonaws.com' }
-    StringLike   = @{ 'token.actions.githubusercontent.com:sub' = @("repo:${GithubRepo}:ref:refs/heads/main", "repo:${GithubRepo}:pull_request", "repo:${GithubRepo}:environment:destroy") } } }) }
-aws iam create-role --role-name apiary-github-ci --assume-role-policy-document (Write-Json $trust) | Out-Null
+    StringLike   = @{ 'token.actions.githubusercontent.com:sub' = $subjects } } }) }
+aws iam get-role --role-name apiary-github-ci *> $null
+if ($LASTEXITCODE -eq 0) { aws iam update-assume-role-policy --role-name apiary-github-ci --policy-document (Write-Json $trust) }
+else { aws iam create-role --role-name apiary-github-ci --assume-role-policy-document (Write-Json $trust) | Out-Null }
 # Terraform creates IAM roles and an OIDC provider, so the role needs broad rights. Scope this down in a real project.
 aws iam attach-role-policy --role-name apiary-github-ci --policy-arn arn:aws:iam::aws:policy/AdministratorAccess
 

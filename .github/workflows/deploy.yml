@@ -18,7 +18,10 @@ concurrency:
 
 env:
   TF_IN_AUTOMATION: "true"
-  ARM_USE_CLI: "true"
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
   TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
   TF_VAR_location: ${{ vars.AZURE_LOCATION || 'westeurope' }}
   TF_VAR_swa_location: ${{ vars.AZURE_SWA_LOCATION || 'westeurope' }}

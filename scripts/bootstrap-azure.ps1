@@ -49,7 +49,12 @@ az storage container create --name tfstate --account-name $sa --auth-mode login 
 # 3. GitHub Actions identity (OIDC federation, no client secret) ---------------------------------------
 $appId = az ad app create --display-name 'apiary-github-ci' --query appId -o tsv
 az ad sp create --id $appId | Out-Null
-foreach ($subject in "repo:${GithubRepo}:ref:refs/heads/main", "repo:${GithubRepo}:pull_request", "repo:${GithubRepo}:environment:destroy") {
+# New repos get an immutable-ID subject ("repo:owner@id/name@id:..."); accept both forms.
+$prefixes = @("repo:${GithubRepo}")
+$immutable = gh api "repos/$GithubRepo/actions/oidc/customization/sub" --jq .sub_claim_prefix 2>$null
+if ($immutable -and $immutable -ne $prefixes[0]) { $prefixes += $immutable }
+$subjects = foreach ($p in $prefixes) { "${p}:ref:refs/heads/main", "${p}:pull_request", "${p}:environment:destroy" }
+foreach ($subject in $subjects) {
   $name = ($subject -replace '[^a-zA-Z0-9]', '-').Trim('-')
   $cred = @{ name = $name; issuer = 'https://token.actions.githubusercontent.com'; subject = $subject; audiences = @('api://AzureADTokenExchange') }
   az ad app federated-credential create --id $appId --parameters "@$(Write-Json $cred)" | Out-Null
