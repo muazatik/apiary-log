@@ -4,8 +4,8 @@ A private inspection journal for beekeepers. Sign in, register your hives, log e
 (brood frames, temperament, queen seen, notes) and attach photos. Photos land in a private AWS bucket;
 an event-driven Lambda validates them and reports back to the API running on Azure.
 
-> **Demo video:** _add link here (YouTube unlisted / OneDrive / Google Drive)_
-> **Live URL:** _add the `web_url` Terraform output while the environment is up_
+> **Demo video:** [Watch on Google Drive](https://drive.google.com/file/d/1cih5i3T2eHN0le5icQfiPGsQOv2PWYkx/view?usp=sharing)
+> **Live URL:** the environment was removed with `terraform destroy` after the recording (see the video for the running app).
 
 ## Architecture
 
